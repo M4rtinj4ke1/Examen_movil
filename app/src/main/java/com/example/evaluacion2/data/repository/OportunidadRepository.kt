@@ -81,9 +81,9 @@ class OportunidadRepository(
         } catch (e: Exception) {
             Log.e("OportunidadRepo", "Error de red al insertar en API: ${e.message}. Guardando localmente...")
         }
-        // Fallback local en caso de error de red
-        dao.insertar(oportunidad)
-        Result.success(oportunidad)
+        // Fallback local en caso de error de red (Room asigna el id)
+        val idLocal = dao.insertar(oportunidad)
+        Result.success(oportunidad.copy(id = idLocal.toInt()))
     }
 
     /**

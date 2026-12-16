@@ -17,9 +17,12 @@ import org.json.JSONArray
         OportunidadEntity::class,
         OrganizacionEntity::class,
         ContactoEntity::class,
-        LocalidadEntity::class
+        LocalidadEntity::class,
+        SesionEntity::class,
+        SeguimientoEntity::class,
+        ResultadoEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -31,6 +34,12 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun contactoDao(): ContactoDao
 
     abstract fun localidadDao(): LocalidadDao
+
+    abstract fun sesionDao(): SesionDao
+
+    abstract fun seguimientoDao(): SeguimientoDao
+
+    abstract fun resultadoDao(): ResultadoDao
 
     companion object {
 
@@ -92,6 +101,63 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // Versión 4 -> 5: responsable y datos del evento en la oportunidad,
+        // y tablas nuevas de sesión, seguimientos (historial) y resultados de activación
+        private val MIGRACION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE oportunidades ADD COLUMN responsableId INTEGER")
+                db.execSQL("ALTER TABLE oportunidades ADD COLUMN responsableNombre TEXT")
+                listOf(
+                    "fechaDeteccion TEXT", "fechaEvento TEXT", "fechaTermino TEXT", "horario TEXT",
+                    "region TEXT", "comuna TEXT", "organizacionId INTEGER", "organizacionNombre TEXT",
+                    "publicoObjetivo TEXT", "publicoEsperado INTEGER", "condiciones TEXT",
+                    "costoReferencial INTEGER", "fechaActualizacion TEXT"
+                ).forEach { columna -> db.execSQL("ALTER TABLE oportunidades ADD COLUMN $columna") }
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS seguimientos (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        oportunidadId INTEGER NOT NULL,
+                        usuarioNombre TEXT NOT NULL,
+                        tipoAccion TEXT NOT NULL,
+                        fecha TEXT NOT NULL,
+                        resultado TEXT NOT NULL,
+                        proximaAccion TEXT NOT NULL,
+                        fechaProxima TEXT,
+                        observaciones TEXT NOT NULL,
+                        esCambioEstado INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_seguimientos_oportunidadId ON seguimientos (oportunidadId)")
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS resultados (
+                        oportunidadId INTEGER NOT NULL,
+                        fechaRealizacion TEXT NOT NULL,
+                        estadoFinal TEXT NOT NULL,
+                        asistentes INTEGER NOT NULL,
+                        contactosGenerados INTEGER NOT NULL,
+                        interesados INTEGER NOT NULL,
+                        inscripciones INTEGER NOT NULL,
+                        evaluacion INTEGER NOT NULL,
+                        aprendizajes TEXT NOT NULL,
+                        observaciones TEXT NOT NULL,
+                        PRIMARY KEY(oportunidadId)
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS sesion (
+                        id INTEGER NOT NULL,
+                        usuarioId INTEGER NOT NULL,
+                        nombre TEXT NOT NULL,
+                        correo TEXT NOT NULL,
+                        rol TEXT NOT NULL,
+                        area TEXT NOT NULL,
+                        zona TEXT NOT NULL,
+                        PRIMARY KEY(id)
+                    )
+                """.trimIndent())
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instancia = Room.databaseBuilder(
@@ -99,7 +165,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "oportunidades_db"
                 )
-                    .addMigrations(MIGRACION_1_2, MIGRACION_2_3, MIGRACION_3_4)
+                    .addMigrations(MIGRACION_1_2, MIGRACION_2_3, MIGRACION_3_4, MIGRACION_4_5)
                     .addCallback(object : RoomDatabase.Callback() {
                         // Se ejecuta tanto en instalaciones limpias como en migraciones
                         override fun onOpen(db: SupportSQLiteDatabase) {

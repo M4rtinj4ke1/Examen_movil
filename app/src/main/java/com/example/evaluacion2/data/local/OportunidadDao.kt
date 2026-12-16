@@ -22,9 +22,9 @@ interface OportunidadDao {
     @Query("SELECT * FROM oportunidades WHERE id = :id")
     suspend fun obtenerPorId(id: Int): OportunidadEntity?
 
-    // CREATE: guarda una oportunidad nueva
+    // CREATE: guarda una oportunidad nueva. Devuelve el id que asignó Room
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertar(oportunidad: OportunidadEntity)
+    suspend fun insertar(oportunidad: OportunidadEntity): Long
 
     // UPDATE: modifica una oportunidad que ya existe
     @Update

@@ -1,10 +1,11 @@
 package com.example.evaluacion2.ui.login
 
-// "Foto" de la pantalla de login: lo escrito y los errores
+// "Foto" de la pantalla de login: lo escrito, los errores y si está cargando
 data class LoginUiState(
-    val usuario: String = "",
+    val correo: String = "",
     val clave: String = "",
-    val usuarioError: String? = null,
+    val correoError: String? = null,
     val claveError: String? = null,
-    val loginError: String? = null
+    val loginError: String? = null,
+    val cargando: Boolean = false
 )

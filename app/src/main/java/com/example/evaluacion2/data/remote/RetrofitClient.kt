@@ -31,6 +31,18 @@ object RetrofitClient {
             .create(OportunidadApiService::class.java)
     }
 
+    // MICROSERVICIO PROPIO 2: usuarios, roles y autenticación (api-usuarios, puerto 8081)
+    const val USUARIOS_URL: String = "http://10.0.2.2:8081/"
+
+    val usuarioApiService: UsuarioApiService by lazy {
+        Retrofit.Builder()
+            .baseUrl(USUARIOS_URL)
+            .client(okHttpClient)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(UsuarioApiService::class.java)
+    }
+
     // API EXTERNA: feriados de Chile (servicio de terceros, por HTTPS)
     const val FERIADOS_URL: String = "https://api.boostr.cl/"
 
