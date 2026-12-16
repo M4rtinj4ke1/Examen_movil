@@ -21,6 +21,22 @@ object OportunidadOpciones {
         "Propuesta enviada",
         "En espera de respuesta",
         "Participación confirmada",
-        "Oportunidad descartada"
+        "Oportunidad descartada",
+        // Estados adicionales sugeridos por el caso para mejorar la trazabilidad
+        "En evaluación",
+        "Requiere seguimiento",
+        "Activación realizada",
+        "Activación cancelada",
+        "Oportunidad cerrada"
     )
+    val publicosObjetivo = listOf(
+        "Trabajadores", "Familias", "Público general", "Estudiantes", "Adultos mayores", "Socios o afiliados"
+    )
+    // Tipos de acción de seguimiento (Caso 007D)
+    val tiposAccion = listOf(
+        "Investigación inicial", "Búsqueda de contacto", "Primer contacto", "Envío de presentación",
+        "Envío de propuesta", "Solicitud de antecedentes", "Reunión", "Llamada", "Seguimiento",
+        "Recepción de respuesta", "Confirmación", "Cierre"
+    )
+    val estadosFinales = listOf("Activación realizada", "Activación cancelada")
 }
