@@ -2,7 +2,16 @@ package com.example.evaluacion2
 
 import android.app.Application
 import com.example.evaluacion2.data.local.OportunidadEntity
+import com.example.evaluacion2.data.model.Ejecutivo
+import com.example.evaluacion2.data.model.Marketing
+import com.example.evaluacion2.data.model.Supervisor
+import com.example.evaluacion2.data.remote.UsuarioDto
 import com.example.evaluacion2.data.repository.OportunidadRepository
+import com.example.evaluacion2.data.repository.UsuarioRepository
+import com.example.evaluacion2.data.repository.SeguimientoRepository
+import com.example.evaluacion2.data.local.LocalidadDao
+import com.example.evaluacion2.data.local.OrganizacionEntity
+import com.example.evaluacion2.util.Fechas
 import com.example.evaluacion2.ui.oportunidad.OportunidadViewModel
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -28,6 +37,9 @@ class OportunidadViewModelTest {
 
     private val app: Application = mockk(relaxed = true)
     private val repository: OportunidadRepository = mockk(relaxed = true)
+    private val usuarioRepository: UsuarioRepository = mockk(relaxed = true)
+    private val seguimientoRepository: SeguimientoRepository = mockk(relaxed = true)
+    private val localidadDao: LocalidadDao = mockk(relaxed = true)
     private lateinit var vm: OportunidadViewModel
 
     private val existente = OportunidadEntity(
@@ -41,7 +53,14 @@ class OportunidadViewModelTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         every { repository.oportunidades } returns flowOf(emptyList())
         coEvery { repository.refrescarDesdeApi() } returns Result.success(Unit)
-        vm = OportunidadViewModel(app, repository)
+        // La API asigna el id 99 a las oportunidades nuevas
+        coEvery { repository.insertar(any()) } answers { Result.success(firstArg<OportunidadEntity>().copy(id = 99)) }
+        coEvery { repository.actualizar(any()) } returns Result.success(Unit)
+        coEvery { usuarioRepository.listarUsuarios(any()) } returns Result.success(emptyList())
+        every { localidadDao.obtenerRegiones() } returns flowOf(listOf("Valparaíso", "Región Metropolitana"))
+        every { localidadDao.obtenerComunasPorRegion("Valparaíso") } returns flowOf(listOf("Valparaíso", "Viña del Mar"))
+        every { localidadDao.obtenerComunasPorRegion("Región Metropolitana") } returns flowOf(listOf("Santiago"))
+        vm = OportunidadViewModel(app, repository, usuarioRepository, seguimientoRepository, localidadDao)
     }
 
     @After
@@ -176,5 +195,206 @@ class OportunidadViewModelTest {
 
         vm.nuevaOportunidad()
         assertEquals("", vm.estado.value.nombre)
+    }
+
+    // ---------- Permisos por rol ----------
+
+    private val ejecutivo = Ejecutivo(7, "Elena Ejecutiva", "e@agencia.cl", "Comercial", "RM")
+    private val supervisor = Supervisor(2, "Sergio Supervisor", "s@agencia.cl", "Comercial", "RM")
+    private val marketing = Marketing(9, "Mario Marketing", "m@agencia.cl", "Marketing", "RM")
+
+    @Test
+    fun `ejecutivo que crea sin responsable queda asignado`() {
+        vm.establecerUsuario(ejecutivo)
+        llenarFormularioValido()
+
+        vm.guardar()
+
+        coVerify { repository.insertar(match { it.responsableId == 7 && it.responsableNombre == "Elena Ejecutiva" }) }
+    }
+
+    @Test
+    fun `marketing no puede crear oportunidades`() {
+        vm.establecerUsuario(marketing)
+        llenarFormularioValido()
+
+        vm.guardar()
+
+        coVerify(exactly = 0) { repository.insertar(any()) }
+        assertEquals("Tu rol no permite guardar esta oportunidad", vm.estado.value.errorPermiso)
+        vm.onErrorPermisoMostrado()
+        assertNull(vm.estado.value.errorPermiso)
+    }
+
+    @Test
+    fun `ejecutivo no puede editar una oportunidad asignada a otro`() {
+        coEvery { repository.obtenerPorId(4) } returns existente.copy(responsableId = 99, responsableNombre = "Otro")
+        vm.establecerUsuario(ejecutivo)
+        vm.cargarOportunidad(4)
+
+        vm.guardar()
+
+        coVerify(exactly = 0) { repository.actualizar(any()) }
+        assertEquals("Tu rol no permite guardar esta oportunidad", vm.estado.value.errorPermiso)
+    }
+
+    @Test
+    fun `supervisor asigna responsable y carga la lista de responsables`() {
+        coEvery { usuarioRepository.listarUsuarios(any()) } returns Result.success(
+            listOf(
+                UsuarioDto(7, "Elena Ejecutiva", "e@agencia.cl", "EJECUTIVO", "Comercial", "RM", true),
+                UsuarioDto(9, "Mario Marketing", "m@agencia.cl", "MARKETING", "Marketing", "RM", true),
+                UsuarioDto(8, "Inactivo", "i@agencia.cl", "EJECUTIVO", "Comercial", "RM", false)
+            )
+        )
+        coEvery { repository.obtenerPorId(4) } returns existente
+        vm.establecerUsuario(supervisor)
+
+        // Solo ejecutivos o supervisores activos pueden ser responsables
+        assertEquals(listOf(7), vm.responsables.value.map { it.id })
+
+        vm.cargarOportunidad(4)
+        vm.onResponsableChange(vm.responsables.value.first())
+        vm.guardar()
+
+        coVerify { repository.actualizar(match { it.id == 4 && it.responsableId == 7 }) }
+    }
+
+    @Test
+    fun `ejecutivo no puede eliminar oportunidades`() {
+        coEvery { repository.obtenerPorId(4) } returns existente
+        vm.establecerUsuario(ejecutivo)
+        vm.cargarOportunidad(4)
+
+        vm.eliminar()
+        vm.eliminarOportunidad(existente)
+
+        coVerify(exactly = 0) { repository.eliminar(any()) }
+        assertEquals("Tu rol no permite eliminar oportunidades", vm.estado.value.errorPermiso)
+    }
+
+    // ---------- Datos del evento, historial y filtros ----------
+
+    @Test
+    fun `nueva oportunidad parte con la fecha de deteccion de hoy`() {
+        vm.nuevaOportunidad()
+        assertEquals(Fechas.hoy(), vm.estado.value.fechaDeteccion)
+    }
+
+    @Test
+    fun `fechas y numeros invalidos del evento marcan error`() {
+        llenarFormularioValido()
+        vm.onFechaEventoChange("2026-12-20")
+        vm.onFechaTerminoChange("2026-12-10")
+        vm.onHorarioChange("25:99")
+        vm.onPublicoEsperadoChange("999999")
+
+        assertFalse(vm.validarFormulario())
+        val e = vm.estado.value
+        assertEquals("La fecha de término no puede ser anterior al inicio", e.fechaTerminoError)
+        assertEquals("Usa el formato HH:mm (ej. 09:30)", e.horarioError)
+        assertEquals("El público esperado no puede superar 500000", e.publicoEsperadoError)
+    }
+
+    @Test
+    fun `los campos numericos solo aceptan digitos`() {
+        vm.onPublicoEsperadoChange("1.2a00")
+        vm.onCostoChange("$ 150.000")
+        assertEquals("1200", vm.estado.value.publicoEsperado)
+        assertEquals("150000", vm.estado.value.costoReferencial)
+    }
+
+    @Test
+    fun `guardar envia los datos del evento y registra el estado inicial en el historial`() {
+        llenarFormularioValido()
+        vm.onFechaEventoChange("2026-12-20")
+        vm.onHorarioChange("10:30")
+        vm.onRegionChange("Valparaíso")
+        vm.onComunaChange("Viña del Mar")
+        vm.onPublicoEsperadoChange("800")
+        vm.onCostoChange("150000")
+
+        vm.guardar()
+
+        coVerify {
+            repository.insertar(match {
+                it.fechaEvento == "2026-12-20" && it.horario == "10:30" && it.region == "Valparaíso" &&
+                        it.comuna == "Viña del Mar" && it.publicoEsperado == 800 && it.costoReferencial == 150000 &&
+                        it.fechaActualizacion == Fechas.hoy()
+            })
+        }
+        coVerify { seguimientoRepository.registrarCambioEstado(99, "Sistema", null, "Contacto pendiente", any()) }
+    }
+
+    @Test
+    fun `cambiar el estado al editar queda en el historial`() {
+        coEvery { repository.obtenerPorId(4) } returns existente
+        vm.establecerUsuario(supervisor)
+        vm.cargarOportunidad(4)
+        vm.onEstadoChange("Propuesta enviada")
+
+        vm.guardar()
+
+        coVerify {
+            seguimientoRepository.registrarCambioEstado(4, "Sergio Supervisor", "Contacto pendiente", "Propuesta enviada", any())
+        }
+    }
+
+    @Test
+    fun `editar sin cambiar el estado no agrega historial`() {
+        coEvery { repository.obtenerPorId(4) } returns existente
+        vm.cargarOportunidad(4)
+        vm.onObservacionesChange("Nueva observación")
+
+        vm.guardar()
+
+        coVerify(exactly = 0) { seguimientoRepository.registrarCambioEstado(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `al cambiar la region se cargan sus comunas y se limpia la comuna`() {
+        vm.onRegionChange("Valparaíso")
+        vm.onComunaChange("Viña del Mar")
+        vm.onRegionChange("Región Metropolitana")
+
+        assertEquals("", vm.estado.value.comuna)
+        assertEquals(listOf("Santiago"), vm.comunas.value)
+    }
+
+    @Test
+    fun `elegir organizacion copia su ubicacion si la oportunidad no tiene`() {
+        val org = OrganizacionEntity(3, "Municipalidad de Viña", "Municipalidad", "Público", "Viña del Mar", "Valparaíso", "", "")
+        vm.onOrganizacionChange(org)
+
+        val e = vm.estado.value
+        assertEquals(3, e.organizacionId)
+        assertEquals("Municipalidad de Viña", e.organizacionNombre)
+        assertEquals("Valparaíso", e.region)
+        assertEquals("Viña del Mar", e.comuna)
+
+        vm.onOrganizacionChange(null)
+        assertEquals("", vm.estado.value.organizacionNombre)
+    }
+
+    @Test
+    fun `eliminar borra tambien el historial`() {
+        coEvery { repository.obtenerPorId(4) } returns existente
+        vm.cargarOportunidad(4)
+
+        vm.eliminar()
+
+        coVerify { repository.eliminar(existente) }
+        coVerify { seguimientoRepository.eliminarDeOportunidad(4) }
+    }
+
+    @Test
+    fun `cambiar y limpiar filtros`() {
+        vm.onFiltroChange(vm.filtro.value.copy(texto = "feria", prioridad = "Alta", soloMias = true))
+        assertEquals(2, vm.filtro.value.activos)
+
+        vm.limpiarFiltros()
+
+        assertEquals(0, vm.filtro.value.activos)
+        assertEquals("feria", vm.filtro.value.texto) // la búsqueda escrita se mantiene
     }
 }
