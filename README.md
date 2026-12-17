@@ -15,7 +15,7 @@ Proyecto de **DSY1105 – Desarrollo de Aplicaciones Móviles**, Evaluación Fin
 |---|---|
 | App móvil (este repo) | https://github.com/M4rtinj4ke1/Examen_movil |
 | Microservicio de oportunidades (Spring Boot, puerto 8080) | https://github.com/lizatamara/api-oportunidades |
-| Microservicio de usuarios (Spring Boot, puerto 8081) | https://github.com/lizatamara/api-usuarios |
+| Microservicio de usuarios (Spring Boot, puerto 8081) | Este mismo repo, carpeta [`backend/api-usuarios`](backend/api-usuarios) |
 
 ## Roles de usuario
 
@@ -77,6 +77,7 @@ Cuentas de prueba (todas con la contraseña `Demo1234`): `admin@agencia.cl`, `su
 **MVVM**: pantallas Compose (`ui`) → ViewModel (`StateFlow`) → Repository → Retrofit (`data/remote`) y Room (`data/local`).
 
 ```
+backend/api-usuarios/ Microservicio de usuarios (Spring Boot): roles, login, registro, recuperación y perfil
 data/model/       Usuario (abstracta) + Administrador, Supervisor, Ejecutivo, Marketing · Rol
                   Alerta (sealed class) + EventoProximo, SeguimientoAtrasado, SeguimientoProximo, PropuestaSinRespuesta, SinContacto, InformacionIncompleta
 data/local/       Room: entidades, DAOs, AppDatabase (versión 5, con migraciones) y SesionEntity
@@ -139,12 +140,15 @@ Las operaciones protegidas envían el encabezado `X-Usuario-Id`, y el servidor v
 ## Pasos para ejecutar
 
 ### 1. Microservicios (los dos deben estar encendidos)
-1. Clonar `api-usuarios` y `api-oportunidades`.
+1. `api-usuarios` viene en este repo (`backend/api-usuarios`). `api-oportunidades` se clona aparte:
+   ```powershell
+   git clone https://github.com/lizatamara/api-oportunidades.git
+   ```
 2. Usar Java 21 o superior (por ejemplo, el JBR de Android Studio):
    ```powershell
    $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
    ```
-3. En **una terminal por microservicio**, levantar el servicio:
+3. En **una terminal por microservicio**, entrar a su carpeta (`backend\api-usuarios` y `api-oportunidades`) y levantar el servicio:
    - Con **H2** (no requiere instalar nada):
      ```powershell
      .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=h2"
@@ -208,7 +212,6 @@ apksigner verify --print-certs app\build\outputs\apk\release\app-release.apk
 Commits por integrante:
 - App: https://github.com/M4rtinj4ke1/Examen_movil/graphs/contributors
 - api-oportunidades: https://github.com/lizatamara/api-oportunidades/graphs/contributors
-- api-usuarios: https://github.com/lizatamara/api-usuarios/graphs/contributors
 
 | Integrante | Aportes principales |
 |---|---|
