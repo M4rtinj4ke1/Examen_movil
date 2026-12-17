@@ -168,6 +168,51 @@ Las operaciones protegidas envían el encabezado `X-Usuario-Id`, y el servidor v
 
 > `targetSdk = 36`: Android 17 (API 37) bloquea por defecto el acceso a la red local sin el permiso `ACCESS_LOCAL_NETWORK`.
 
+## Levantar todo en un PC del laboratorio (Duoc)
+
+Los proyectos se clonan en el **Escritorio** (`C:\Users\<usuario>\Desktop`). Los comandos usan `$env:USERPROFILE\Desktop`, así que sirven para cualquier usuario.
+
+### 1. Clonar los 2 repositorios (PowerShell)
+```powershell
+cd "$env:USERPROFILE\Desktop"
+git clone https://github.com/M4rtinj4ke1/Examen_movil.git
+git clone https://github.com/lizatamara/api-oportunidades.git
+```
+
+### 2. Revisar Java 21+ (el de Android Studio)
+```powershell
+Test-Path "C:\Program Files\Android\Android Studio\jbr\bin\java.exe"
+```
+Si responde `True`, usar esa ruta en los pasos siguientes. Si responde `False`, abrir Android Studio → **File → Settings → Build, Execution, Deployment → Build Tools → Gradle → Gradle JDK** y copiar la ruta que aparece ahí.
+
+### 3. Terminal 1: microservicio de usuarios (puerto 8081)
+```powershell
+cd "$env:USERPROFILE\Desktop\Examen_movil\backend\api-usuarios"
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=h2"
+```
+Esperar a que aparezca `Started UsuariosApplication` y **dejar la ventana abierta**.
+
+### 4. Terminal 2: microservicio de oportunidades (puerto 8080)
+```powershell
+cd "$env:USERPROFILE\Desktop\api-oportunidades"
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=h2"
+```
+Esperar a que aparezca `Started OportunidadesApplication` y **dejar la ventana abierta**.
+
+### 5. Comprobar en el navegador
+- `http://localhost:8081/api/usuarios`: 4 usuarios de prueba
+- `http://localhost:8080/api/oportunidades`: lista (puede estar vacía)
+
+### 6. App en Android Studio
+1. **File → Open** → `Desktop\Examen_movil`.
+2. Si Gradle no logra descargar dependencias en la red del laboratorio, copiar el contenido de `docs\settings-laboratorio.gradle.kts.txt` dentro de `settings.gradle.kts` (usa los espejos de aliyun) y sincronizar de nuevo.
+3. Encender un emulador y ejecutar ▶ **Run**.
+4. Iniciar sesión con `admin@agencia.cl` / `Demo1234`.
+
+> La primera vez en un PC nuevo, Maven y Gradle tardan varios minutos en descargar las dependencias. Para detener un microservicio: **Ctrl + C** en su ventana.
+
 ## Pruebas unitarias
 
 - Herramientas: **JUnit 4**, **MockK** y **kotlinx-coroutines-test**.
