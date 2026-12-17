@@ -247,6 +247,20 @@ apksigner verify --print-certs app\build\outputs\apk\release\app-release.apk
 
 ![APK firmado](docs/apk-firmado.png)
 
+Firmarlo de forma manual desde Android Studio:
+
+1. **Build → Generate Signed App Bundle or APK… → APK → Next**
+2. **Key store path → Choose existing…** → `keystore/evaluacion2.jks`
+3. Datos de la llave (los mismos de `keystore.properties`):
+
+| Campo | Valor |
+|---|---|
+| Key store password | `Duoc2026Movil` |
+| Key alias | `evaluacion2` |
+| Key password | `Duoc2026Movil` |
+
+4. **Next → release → Create**. El APK queda en `app/release/app-release.apk`.
+
 > Proyecto académico: el `.jks` y `keystore.properties` se incluyen porque lo exige la evaluación. En un proyecto real no se suben al repositorio.
 
 ## Planificación y trabajo colaborativo
