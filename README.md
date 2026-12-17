@@ -11,11 +11,12 @@ Proyecto de **DSY1105 – Desarrollo de Aplicaciones Móviles**, Evaluación Fin
 
 ## Repositorios
 
-| Componente | Repositorio |
+El proyecto está en **2 repositorios**:
+
+| Repositorio | Contenido |
 |---|---|
-| App móvil (este repo) | https://github.com/M4rtinj4ke1/Examen_movil |
-| Microservicio de oportunidades (Spring Boot, puerto 8080) | https://github.com/lizatamara/api-oportunidades |
-| Microservicio de usuarios (Spring Boot, puerto 8081) | Este mismo repo, carpeta [`backend/api-usuarios`](backend/api-usuarios) |
+| https://github.com/M4rtinj4ke1/Examen_movil (este repo) | App móvil (`app/`) y microservicio de usuarios en [`backend/api-usuarios`](backend/api-usuarios) (Spring Boot, puerto 8081) |
+| https://github.com/lizatamara/api-oportunidades | Microservicio de oportunidades (Spring Boot, puerto 8080) |
 
 ## Roles de usuario
 
@@ -215,5 +216,5 @@ Commits por integrante:
 
 | Integrante | Aportes principales |
 |---|---|
-| Martin Jaque | Completar |
-| Liza Micele | Completar |
+| Martin Jaque | Login y roles (herencia y polimorfismo), registro, recuperación y perfil · microservicio `api-usuarios` · datos del evento, seguimiento, historial, alertas y resultado de activación · identidad visual · pruebas unitarias · APK firmado y README |
+| Liza Micele | Microservicio `api-oportunidades` (CRUD inicial) · conexión de la app con el microservicio vía Retrofit · CRUD de organizaciones y contactos · filtros y eliminación de oportunidades · pruebas de interfaz gráfica (Compose UI Test) |
